@@ -12,7 +12,8 @@
  "note": "Arranjo simplificado para estudo. O riff segue a gravação; nos demais trechos você toca os acordes da música, não a parte exata do tecladista.",
  "sources": [
   "Tempo e acordes no vídeo: Songle (AIST), songle.jp",
-  "Alturas do riff: tablatura da comunidade no Ultimate Guitar (1082660); ritmo medido em prévias oficiais",
+  "Alturas do riff: tablatura da comunidade no Ultimate Guitar (1082660); ritmo e oitava medidos em prévias oficiais",
+  "Mi dos contratempos no riff: tutorial em vídeo de EPICpianomatt (uma oitava abaixo), conferido nas prévias",
   "Conferência dos acordes por seção: Hooktheory"
  ],
  "voicings": {
@@ -42,7 +43,7 @@
   "B": "B3"
  },
  "patterns": {
-  "riff": "E5:1 B4:1 F#5:1 B4:1 G5:1 B4:1 B4:1 B4:1"
+  "riff": "E5:.5 E4:.5 B4:.5 E4:.5 F#5:.5 E4:.5 B4:.5 E4:.5 G5:.5 E4:.5 B4:.5 E4:.5 B4:.5 E4:.5 B4:.5 E4:.5"
  },
  "progressions": {
   "verso": [

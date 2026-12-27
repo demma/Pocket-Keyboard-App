@@ -94,9 +94,23 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-acti
   .hud{left:10px;right:10px}
 }
 @media (orientation:landscape) and (max-height:600px){.playb span{display:none}.playb svg{width:24px;height:24px}}
+/* celular deitado: título sai e as partes da música vão para cima da pista; sob o vídeo ficam só os botões */
 @media (orientation:landscape) and (max-height:400px){
-  .top .ico{height:36px}.playb,.sq{height:42px}.seg.speed button{min-height:40px}.pick select{height:42px}
+  #play{grid-template-columns:calc(320px + var(--sl)) auto minmax(0,1fr) auto;grid-template-rows:auto minmax(0,1fr) auto;grid-template-areas:"video back strip gear" "video stage stage stage" "dock stage stage stage"}
+  .top{display:contents}.top h2{display:none}
+  .top .ico{height:40px}#back{grid-area:back;margin-top:var(--st)}#gear{grid-area:gear;margin:var(--st) var(--sr) 0 0}
+  .video{margin-top:var(--st)}.strip{padding:5px 4px;margin-top:var(--st)}.stage{border-top:1px solid var(--line)}
+  .playb,.sq{height:42px}.seg.speed button{min-height:40px}.pick select{height:42px}
   .sec{padding:5px 10px}
+}
+/* deitado com as barras do navegador na tela: modo e mão também sobem */
+@media (orientation:landscape) and (max-height:325px){
+  #play{grid-template-columns:calc(320px + var(--sl)) auto minmax(0,1fr) auto auto;grid-template-areas:"video back strip sel gear" "video stage stage stage stage" "dock stage stage stage stage"}
+  .dock{display:contents}
+  .row1{grid-area:dock;padding:4px 8px calc(4px + var(--sb)) calc(8px + var(--sl))}
+  .row2{grid-area:sel;width:clamp(150px,24vw,240px);gap:6px;margin-top:var(--st)}
+  .pick select{height:36px;padding:13px 20px 0 8px;font-size:.88rem;background-position:right 5px center;background-size:13px}
+  .pick span{left:9px;top:3px;font-size:.66rem}
 }
 /* celular baixo em pé: partes da música sobem para a linha do título e a pista ganha altura */
 @media (orientation:portrait) and (max-height:720px) and (max-width:899px){
@@ -105,6 +119,7 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-acti
   #back{grid-area:back;margin-top:var(--st)}#gear{grid-area:gear;margin-top:var(--st)}
   .strip{padding:6px 4px;margin-top:var(--st)}.video{height:200px}
 }
+@media (max-width:375px){.playb{gap:5px;font-size:1rem}.playb svg{width:18px;height:18px}.sq{width:44px}}
 @media (max-width:350px){.seg.speed button{padding:0 6px}.playb svg{display:none}.sq{width:42px}}
 @media (min-width:900px) and (min-height:601px){
   #play{grid-template-columns:calc(440px + var(--sl)) minmax(0,1fr)}
@@ -207,7 +222,7 @@ dialog::backdrop{background:rgba(0,0,0,.66)}
 
 <script>
 'use strict';
-var APP_VERSION='1.0.0';
+var APP_VERSION='1.1.0';
 var $=function(id){return document.getElementById(id);};
 function esc(s){return String(s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
 
@@ -228,6 +243,7 @@ function isBlack(m){return [1,3,6,8,10].indexOf(m%12)>=0;}
 /* ---------- música atual e linha do tempo ----------
    Tudo é indexado pelo tempo do vídeo (s). bars[] traz o instante medido de cada compasso, então
    as notas acompanham as variações de andamento da gravação. */
+var gap=1; // menor distância entre dois ataques, em segundos
 var song=null, G=[], N=[], T=0, playing=false, loopOn=false, secI=0;
 function b2t(b){
   var B=song.bars,m=song.meter,i=Math.max(0,Math.min(B.length-2,Math.floor(b/m)));
@@ -246,7 +262,7 @@ function build(){
   src.forEach(function(n){var g=G[G.length-1]; if(!g||Math.abs(g.b-n.b)>1e-6) G.push(g={b:n.b,t:n.t,n:[]}); g.n.push(n);});
   var lo=127,hi=0; src.forEach(function(n){lo=Math.min(lo,n.m); hi=Math.max(hi,n.m);});
   while(lo%12!==0&&lo%12!==5) lo--; while(hi%12!==4&&hi%12!==11) hi++;
-  K.lo=lo; K.hi=hi; score={hit:0,miss:0,used:false,idx:0}; layout(); resync();
+  K.lo=lo; K.hi=hi; gap=1; for(var q=1;q<G.length;q++) gap=Math.min(gap,Math.max(.1,G[q].t-G[q-1].t)); score={hit:0,miss:0,used:false,idx:0}; layout(); resync();
 }
 function gi(t){var lo=0,hi=G.length; while(lo<hi){var k=(lo+hi)>>1; if(G[k].t<t-1e-4) lo=k+1; else hi=k;} return lo;}
 function secStart(i){return song.bars[song.sections[i].bar];}
@@ -415,7 +431,7 @@ function layout(){
 function rr(x,y,w,h,r){r=Math.min(r,w/2,h/2); cx.beginPath(); cx.moveTo(x+r,y); cx.arcTo(x+w,y,x+w,y+h,r); cx.arcTo(x+w,y+h,x,y+h,r); cx.arcTo(x,y+h,x,y,r); cx.arcTo(x,y,x+w,y,r); cx.closePath();}
 function fnt(px,w){cx.font=(w||700)+' '+px+'px "Saira Semi Condensed","Arial Narrow",sans-serif';}
 function draw(){
-  if(!song||!W) return; var hy=K.hitY,ahead=Math.min(S.ahead,hy/48),pps=hy/ahead,m,i,now=performance.now();
+  if(!song||!W) return; var hy=K.hitY,ahead=Math.min(S.ahead,hy/Math.max(48,22/gap)),pps=hy/ahead,m,i,now=performance.now();
   cx.fillStyle=C.bg; cx.fillRect(0,0,W,H);
   cx.fillStyle=C.panel; for(m=K.lo;m<=K.hi;m++) if(isBlack(m)) cx.fillRect(K.x[m],0,K.w[m],hy);
   cx.fillStyle=C.line; K.whites.forEach(function(k){if(k%12===0||k%12===5) cx.fillRect(Math.round(K.x[k]),0,1,hy);});

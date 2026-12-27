@@ -1,6 +1,6 @@
 // Uso: python3 -m http.server 8130 (na raiz do repositório) e node tests/app.test.js [parte]
 // Para uma tela só: node tests/app.test.js telas iphone
-// Partes: sync | nav | modos | telas | offline
+// Partes: riff | sync | nav | modos | telas | offline
 const { chromium } = require('playwright'); const fs = require('fs'); const path = require('path');
 const URL0 = process.env.URL0 || 'http://localhost:8130/', SHOT = process.env.SHOT || '/tmp';
 const stub = fs.readFileSync(path.join(__dirname, 'yt-falso.js'), 'utf8');
@@ -15,7 +15,25 @@ async function open(b, vp, st, extra) {
 }
 const enter = async p => { await p.click('.song'); await p.waitForSelector('#play:not([hidden])'); await p.waitForTimeout(400); };
 const T = p => p.evaluate(() => T);
+// blocos da tela que se cruzam e controles cujo centro está debaixo de outra coisa
+const overlaps = () => {
+  const vis = [...document.querySelectorAll('#back,#gear,#strip,#video,#stage,.row1>*,.row2>*')].filter(e => e.offsetParent && e.getBoundingClientRect().width), R = vis.map(e => e.getBoundingClientRect()), out = [];
+  const nome = e => e.id || e.className;
+  for (let i = 0; i < R.length; i++) for (let j = i + 1; j < R.length; j++) { const w = Math.min(R[i].right, R[j].right) - Math.max(R[i].left, R[j].left), h = Math.min(R[i].bottom, R[j].bottom) - Math.max(R[i].top, R[j].top); if (w > 1 && h > 1) out.push(nome(vis[i]) + ' x ' + nome(vis[j])); }
+  for (const e of document.querySelectorAll('#back,#gear,.row1 button,.row2 select')) { if (!e.offsetParent) continue; const r = e.getBoundingClientRect(), t = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); if (!t || !(e.contains(t) || t.contains(e))) out.push((e.id || e.textContent) + ' encoberto'); }
+  if (document.getElementById('strip').clientWidth < 60) out.push('partes sem espaço');
+  return out;
+};
 const parts = {
+  async riff(b) {
+    const p = await open(b); await enter(p);
+    const r = await p.evaluate(() => { const s0 = song.sections[0].bar * 4; return N.filter(n => n.b >= s0 && n.b < s0 + 8).map(n => [n.b - s0, nm(n.m).replace('♯', '#') + (Math.floor(n.m / 12) - 1)]); });
+    ok(r.every((x, i) => Math.abs(x[0] - i / 2) < 1e-6) && r.length === 16, 'riff: 16 colcheias em 2 compassos');
+    ok(r.map(x => x[1]).join(' ') === 'E5 E4 B4 E4 F#5 E4 B4 E4 G5 E4 B4 E4 B4 E4 B4 E4', 'riff: ' + r.map(x => x[1]).join(' '));
+    // trecho visível no tutorial (foto de 27/12/2026), a partir do F#
+    ok(r.slice(4, 14).map(x => x[1].replace(/\d/, '')).join(' ') === 'F# E B E G E B E B E', 'riff: igual às 10 notas visíveis no tutorial');
+    ok(!p.errs.length, 'sem erros de script ' + p.errs);
+  },
   async sync(b) {
     const p = await open(b); await enter(p); await p.click('#playb'); await p.waitForTimeout(700);
     const measure = async (label, ms) => {
@@ -58,11 +76,14 @@ const parts = {
     const n = await p.evaluate(() => G[step.i].n.length); ok(n === 4, 'refrão com duas mãos: acorde de 3 notas + baixo'); ok(!p.errs.length, 'sem erros de script ' + p.errs);
   },
   async telas(b) {
-    for (const [n, w, h] of [['iphone', 390, 844], ['pequeno', 320, 568], ['deitado', 844, 369], ['deitado-pequeno', 667, 354], ['se', 375, 667], ['tablet', 1024, 768]].filter(x => !process.argv[3] || x[0] === process.argv[3])) {
+    for (const [n, w, h] of [['iphone', 390, 844], ['pequeno', 320, 568], ['deitado', 844, 369], ['deitado-pequeno', 667, 354], ['deitado-barras', 832, 336], ['deitado-barras2', 780, 300], ['deitado-baixo', 780, 280], ['deitado-minimo', 640, 256], ['android', 360, 616], ['notebook', 1366, 650], ['se', 375, 667], ['tablet', 1024, 768]].filter(x => !process.argv[3] || x[0] === process.argv[3])) {
       const p = await open(b, { viewport: { width: w, height: h } }, { mode: 'yt', hand: n === 'tablet' ? 'both' : 'one' }); if (n === 'iphone') await p.screenshot({ path: `${SHOT}/lista.png` });
       await enter(p); await p.click('#playb'); await p.waitForTimeout(600); await p.evaluate(() => seek(secStart(0) + 5.2, 0)); await p.waitForTimeout(1300); await p.screenshot({ path: `${SHOT}/${n}.png` });
-      const r = await p.evaluate(() => { const q = [...document.querySelectorAll('#play button')].filter(e => e.offsetParent && !e.closest('.strip')); const cut = q.filter(e => { const r = e.getBoundingClientRect(); return e.scrollWidth > e.clientWidth + 1 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1 || r.top < 0; }).map(e => e.textContent || e.id); const v = document.getElementById('video').getBoundingClientRect(); return { cut, v: [v.width, v.height], hy: K.hitY, w: K.ww }; });
-      ok(!r.cut.length, `${n} ${w}x${h}: nada cortado ${r.cut}`); ok(r.v[0] >= 200 && r.v[1] >= 200, `${n}: vídeo ${r.v.map(Math.round)} (mínimo do YouTube 200x200)`); ok(r.hy > 90, `${n}: pista ${Math.round(r.hy)} px, tecla ${r.w.toFixed(0)} px`);
+      const r = await p.evaluate(() => { const q = [...document.querySelectorAll('#play button')].filter(e => e.offsetParent && !e.closest('.strip')); const cut = q.filter(e => { const r = e.getBoundingClientRect(); return e.scrollWidth > e.clientWidth + 1 || [...e.children].some(c => { const a = c.getBoundingClientRect(), b = e.getBoundingClientRect(); return a.width && (a.left < b.left + 3 || a.right > b.right - 3); }) || r.right > innerWidth + 1 || r.bottom > innerHeight + 1 || r.top < 0; }).map(e => e.textContent || e.id); const v = document.getElementById('video').getBoundingClientRect(); return { cut, v: [v.width, v.height], hy: K.hitY, w: K.ww }; });
+      ok(!r.cut.length, `${n} ${w}x${h}: nada cortado ${r.cut}`);
+      for (const mode of ['yt', 'syn', 'step']) { await p.selectOption('#mode', mode); await p.waitForTimeout(80); const o = await p.evaluate(overlaps); ok(!o.length, `${n} ${mode}: nada encoberto ${o}`); }
+      await p.selectOption('#mode', 'yt'); ok(r.v[0] >= 200 && r.v[1] >= 200, `${n}: vídeo ${r.v.map(Math.round)} (mínimo do YouTube 200x200)`); { const px = await p.evaluate(() => (gap * K.hitY / Math.min(S.ahead, K.hitY / Math.max(48, 22 / gap))) - 3); ok(px >= 16, `${n}: nota mais curta com ${px.toFixed(0)} px, cabe o nome`); }
+      ok(r.hy > 90, `${n}: pista ${Math.round(r.hy)} px, tecla ${r.w.toFixed(0)} px`);
       if (n === 'iphone') { await p.click('#gear'); await p.waitForTimeout(200); await p.screenshot({ path: `${SHOT}/ajustes.png` }); }
       ok(!p.errs.length, `${n}: sem erros ` + p.errs); await p.context().close();
     }
