@@ -99,7 +99,7 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-acti
 }
 @media (orientation:landscape) and (max-height:600px){.playb span{display:none}.playb svg{width:24px;height:24px}}
 /* celular deitado: título sai e as partes da música vão para cima da pista; sob o vídeo ficam só os botões */
-@media (orientation:landscape) and (max-height:400px){
+@media (orientation:landscape) and (max-height:440px){
   #play{grid-template-columns:calc(320px + var(--sl)) auto minmax(0,1fr) auto;grid-template-rows:auto minmax(0,1fr) auto;grid-template-areas:"video back strip gear" "video stage stage stage" "dock stage stage stage"}
   .top{display:contents}.top h2{display:none}
   .top .ico{height:40px}#back{grid-area:back;margin-top:var(--st)}#gear{grid-area:gear;margin:var(--st) var(--sr) 0 0}
@@ -226,7 +226,7 @@ dialog::backdrop{background:rgba(0,0,0,.66)}
 
 <script>
 'use strict';
-var APP_VERSION='1.1.2';
+var APP_VERSION='1.1.3';
 var $=function(id){return document.getElementById(id);};
 function esc(s){return String(s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
 
@@ -434,6 +434,12 @@ function layout(){
 }
 function rr(x,y,w,h,r){r=Math.min(r,w/2,h/2); cx.beginPath(); cx.moveTo(x+r,y); cx.arcTo(x+w,y,x+w,y+h,r); cx.arcTo(x+w,y+h,x,y+h,r); cx.arcTo(x,y+h,x,y,r); cx.arcTo(x,y,x+w,y,r); cx.closePath();}
 function fnt(px,w){cx.font=(w||700)+' '+px+'px "Saira Semi Condensed","Arial Narrow",sans-serif';}
+// caixa da nota na pista: tecla preta estreita ganha largura para o nome caber
+function tileBox(m){var tx=nm(m),w=K.w[m]-3,x=K.x[m]+1.5,min=tx.length>2?26:20; if(isBlack(m)&&w<min){x-=(min-w)/2; w=min;}
+  var px=Math.min(17,w*.62); if(tx.length>2) px=Math.min(px,w*.44); return {x:x,w:w,px:Math.max(10,px),tx:tx};}
+// posição livre mais à esquerda para um texto de largura tw, entre as notas que soam de t a t+dt
+function freeX(t,dt,tw){var a=[],x=8; for(var i=gi(t-12);i<G.length&&G[i].t<t+dt;i++) G[i].n.forEach(function(n){if(n.e>t+.02){var q=tileBox(n.m); a.push([q.x,q.x+q.w]);}});
+  a.sort(function(p,q){return p[0]-q[0];}); for(i=0;i<a.length;i++){if(a[i][0]-x>=tw+6) return x; x=Math.max(x,a[i][1]+8);} return x+tw<=W-4?x:8;}
 function draw(){
   if(!song||!W) return; var hy=K.hitY,ahead=Math.min(S.ahead,hy/Math.max(48,22/gap)),pps=hy/ahead,m,i,now=performance.now();
   cx.fillStyle=C.bg; cx.fillRect(0,0,W,H);
@@ -442,17 +448,17 @@ function draw(){
   // linhas de tempo e de compasso
   var b0=Math.ceil(t2b(T)-1e-6),b1=t2b(T+ahead); cx.textBaseline='alphabetic';
   for(var b=b0;b<=b1;b++){var y=hy-(b2t(b)-T)*pps,bar=b%song.meter===0; cx.fillStyle=bar?'#59606a':C['panel-2']; cx.fillRect(0,Math.round(y),W,1);
-    if(bar&&b>=0){var si=song.sections.findIndex(function(s){return s.bar*song.meter===b;}); if(si>=0){cx.fillStyle=C.now; cx.fillRect(0,Math.round(y)-1,W,2); fnt(14,600); cx.textAlign='left'; cx.fillText(song.sections[si].name,8,y-7);}}}
+    if(bar&&b>=0){var si=song.sections.findIndex(function(s){return s.bar*song.meter===b;}); if(si>=0){cx.fillStyle=C.now; cx.fillRect(0,Math.round(y)-1,W,2); fnt(14,600); cx.textAlign='left'; cx.fillText(song.sections[si].name,freeX(b2t(b),24/pps,cx.measureText(song.sections[si].name).width),y-7);}}}
   // notas
   var on={},nx=[],g0=S.mode==='step'?step.i:gi(T+.001);
   for(i=0;i<3&&g0+i<G.length;i++) nx.push(G[g0+i]);
   function tile(n){
     var y1=hy-(n.t-T)*pps,y2=hy-(n.e-T)*pps+3; if(n.t-T>ahead) return;
     if(T>=n.t-.004&&T<n.e-.07) on[n.m]=n;
-    if(y2>=hy) return; var bot=Math.min(y1,hy),h=Math.max(8,bot-y2),x=K.x[n.m]+1.5,w=K.w[n.m]-3,col=n.h==='L'?C.left:C.right;
+    if(y2>=hy) return; var bot=Math.min(y1,hy),h=Math.max(8,bot-y2),q=tileBox(n.m),x=q.x,w=q.w,col=n.h==='L'?C.left:C.right;
     rr(x,bot-h,w,h,6); cx.fillStyle=n.hit?C.ok:col; cx.fill();
     if(isBlack(n.m)){cx.lineWidth=2; cx.strokeStyle=C.ink; cx.stroke();}
-    if(h>=16){var tx=nm(n.m),px=Math.min(17,w*.62); if(tx.length>2) px=Math.min(px,w*.44); px=Math.max(10,px); fnt(px); cx.fillStyle=C['on-color']; cx.textAlign='center'; cx.fillText(tx,x+w/2,Math.min(bot,hy-8)-6);}
+    if(h>=16){fnt(q.px); cx.fillStyle=C['on-color']; cx.textAlign='center'; cx.fillText(q.tx,x+w/2,Math.min(bot,hy-8)-6);}
   }
   var st=gi(T-12); for(i=st;i<G.length&&G[i].t<T+ahead;i++) for(var j=0;j<G[i].n.length;j++) if(!isBlack(G[i].n[j].m)) tile(G[i].n[j]);
   for(i=st;i<G.length&&G[i].t<T+ahead;i++) for(j=0;j<G[i].n.length;j++) if(isBlack(G[i].n[j].m)) tile(G[i].n[j]);

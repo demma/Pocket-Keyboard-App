@@ -1,6 +1,6 @@
 // Uso: python3 -m http.server 8130 (na raiz do repositório) e node tests/app.test.js [parte]
 // Para uma tela só: node tests/app.test.js telas iphone
-// Partes: riff | sync | nav | modos | telas | instalado | offline
+// Partes: riff | sync | nav | modos | telas | instalado | nomes | offline
 const { chromium } = require('playwright'); const fs = require('fs'); const path = require('path');
 const URL0 = process.env.URL0 || 'http://localhost:8130/', SHOT = process.env.SHOT || '/tmp';
 const stub = fs.readFileSync(path.join(__dirname, 'yt-falso.js'), 'utf8');
@@ -94,11 +94,12 @@ const parts = {
   },
   // app instalado no iPhone: [nome, largura, tela, janela, margem de cima, margem de baixo]
   async instalado(b) {
-    await Promise.all([['16 Pro', 402, 874, 812, 62, 34], ['15', 393, 852, 793, 59, 34], ['Pro Max', 440, 956, 894, 62, 34], ['13 mini', 375, 812, 762, 50, 34], ['SE', 375, 667, 647, 20, 0], ['16 Pro janela inteira', 402, 874, 874, 62, 34], ['16 Pro barra preta', 402, 874, 812, 0, 34]].map(async ([n, w, tela, h, st, sb]) => {
-      const c = await b.newContext({ viewport: { width: w, height: h }, screen: { width: w, height: tela }, hasTouch: true, isMobile: true, serviceWorkers: 'block' });
+    await Promise.all([['16 Pro', 402, 874, 812, 62, 34], ['15', 393, 852, 793, 59, 34], ['Pro Max', 440, 956, 894, 62, 34], ['13 mini', 375, 812, 762, 50, 34], ['SE', 375, 667, 647, 20, 0], ['16 Pro janela inteira', 402, 874, 874, 62, 34], ['16 Pro barra preta', 402, 874, 812, 0, 34],
+      ...[['16 Pro', 874, 402], ['Pro Max', 956, 440], ['15 Plus', 932, 430], ['11', 896, 414], ['15', 852, 393], ['13 mini', 812, 375]].map(([n, w, h]) => [n + ' deitado', w, h, h, 0, 21, 62])].map(async ([n, w, tela, h, st, sb, lado = 0]) => {
+      const c = await b.newContext({ viewport: { width: w, height: h }, screen: lado ? { width: h, height: w } : { width: w, height: tela }, hasTouch: true, isMobile: true, serviceWorkers: 'block' });
       await c.route('https://www.youtube.com/**', r => r.fulfill({ contentType: 'text/javascript', body: stub }));
       const p = await c.newPage(), s = await c.newCDPSession(p);
-      await s.send('Emulation.setSafeAreaInsetsOverride', { insets: { top: st, topMax: st, bottom: sb, bottomMax: sb, left: 0, leftMax: 0, right: 0, rightMax: 0 } });
+      await s.send('Emulation.setSafeAreaInsetsOverride', { insets: { top: st, topMax: st, bottom: sb, bottomMax: sb, left: lado, leftMax: lado, right: lado, rightMax: lado } });
       await p.addInitScript(() => Object.defineProperty(Navigator.prototype, 'standalone', { get: () => true }));
       await p.goto(URL0); await p.waitForSelector('.song'); await enter(p); await p.screenshot({ path: `${SHOT}/instalado-${n.replace(/ /g, '-')}.png` });
       for (const mode of ['yt', 'syn', 'step']) {
@@ -109,6 +110,15 @@ const parts = {
       }
       await c.close();
     }));
+  },
+  // nomes legíveis: cabem na nota (inclusive tecla preta, duas mãos) e o nome da parte não fica atrás das notas
+  async nomes(b) {
+    for (const [w, h] of [[402, 874], [360, 616], [874, 402]]) for (const names of ['C', 'D']) {
+      const p = await open(b, { viewport: { width: w, height: h } }, { mode: 'yt', hand: 'both', names }); await enter(p); await p.waitForTimeout(200);
+      const r = await p.evaluate(() => { const bad = []; new Set(N.map(n => n.m)).forEach(m => { const q = tileBox(m); fnt(q.px); if (cx.measureText(q.tx).width > q.w - (isBlack(m) ? 3 : 0)) bad.push(q.tx); });
+        const lab = song.sections.map(s => { const t = b2t(s.bar * song.meter), dt = .2; fnt(14, 600); const tw = cx.measureText(s.name).width, x = freeX(t, dt, tw); return N.some(n => n.t < t + dt && n.e > t + .02 && tileBox(n.m).x < x + tw && tileBox(n.m).x + tileBox(n.m).w > x) ? s.name : ''; }).filter(Boolean); return { bad, lab, ex: nm(66) }; });
+      ok(!r.bad.length && !r.lab.length, `${w}x${h}, notas como ${r.ex}: nomes cabem ${r.bad} e partes livres ${r.lab}`); await p.screenshot({ path: `${SHOT}/nomes-${w}-${names}.png` }); await p.context().close();
+    }
   },
   async offline(b) {
     const c = await b.newContext({ viewport: { width: 390, height: 844 } }); const p = await c.newPage(); await p.goto(URL0); await p.evaluate(() => navigator.serviceWorker.ready); await p.waitForTimeout(800);

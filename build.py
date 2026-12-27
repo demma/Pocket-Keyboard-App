@@ -178,7 +178,7 @@ def main():
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="{manifest['short_name']}">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
@@ -189,11 +189,10 @@ def main():
     tail = """
 <script>
 // iPhone, app na Tela de Início (defeito do iOS 26, bugs.webkit.org 301994): com a barra de status
-// translúcida, a janela vem mais curta que a tela e o que passa dela não é desenhado. Três defesas:
-// 1. status-bar-style "black": a janela começa abaixo da barra de status e vai até o fim da tela.
-//    O iPhone grava esse estilo na instalação: ícone antigo só muda se for removido e adicionado.
-// 2. ícone antigo: html com a altura da tela (min-height no app.html), para o iOS crescer a janela.
-// 3. se ela continuar curta, o app cabe nela e dispensa a margem inferior (classe .curta).
+// translúcida, a janela vem mais curta que a tela e o que passa dela não é desenhado. Duas defesas:
+// 1. html com a altura da tela (min-height no app.html): o iOS cresce a janela até o fim.
+//    Confirmado num iPhone de 402x874 em 27/12/2026.
+// 2. se ela continuar curta, o app cabe nela e dispensa a margem inferior (classe .curta).
 (function () {
   var root = document.documentElement, probe = document.createElement('i');
   probe.style.cssText = 'position:fixed;visibility:hidden;width:0;height:0;padding-top:env(safe-area-inset-top,0px)';
