@@ -1,6 +1,6 @@
 // Uso: python3 -m http.server 8130 (na raiz do repositório) e node tests/app.test.js [parte]
 // Para uma tela só: node tests/app.test.js telas iphone
-// Partes: riff | sync | nav | modos | telas | offline
+// Partes: riff | sync | nav | modos | telas | instalado | offline
 const { chromium } = require('playwright'); const fs = require('fs'); const path = require('path');
 const URL0 = process.env.URL0 || 'http://localhost:8130/', SHOT = process.env.SHOT || '/tmp';
 const stub = fs.readFileSync(path.join(__dirname, 'yt-falso.js'), 'utf8');
@@ -32,6 +32,10 @@ const parts = {
     ok(r.map(x => x[1]).join(' ') === 'E5 E4 B4 E4 F#5 E4 B4 E4 G5 E4 B4 E4 B4 E4 B4 E4', 'riff: ' + r.map(x => x[1]).join(' '));
     // trecho visível no tutorial (foto de 27/12/2026), a partir do F#
     ok(r.slice(4, 14).map(x => x[1].replace(/\d/, '')).join(' ') === 'F# E B E G E B E B E', 'riff: igual às 10 notas visíveis no tutorial');
+    // a banda entra com acordes: a mão direita troca o dedilhado por eles no mesmo instante
+    await p.selectOption('#hand', 'right'); await p.waitForTimeout(100);
+    const e = await p.evaluate(() => [1, 5].map(i => { const a = song.sections[i].bar * 4, g = G.filter(g => g.b >= a && g.b < a + 16); return [secStart(i).toFixed(1), g.map(g => (g.b - a) + ':' + g.n.map(n => nm(n.m)).join('+')).join(' ')]; }));
+    ok(e.every(x => x[1] === '0:G+B+E 3.5:F♯+A+D 8:E+G+C'), 'entrada da banda e interlúdio em acordes: ' + e.map(x => x.join(' s → ')).join(' | '));
     ok(!p.errs.length, 'sem erros de script ' + p.errs);
   },
   async sync(b) {
@@ -87,6 +91,24 @@ const parts = {
       if (n === 'iphone') { await p.click('#gear'); await p.waitForTimeout(200); await p.screenshot({ path: `${SHOT}/ajustes.png` }); }
       ok(!p.errs.length, `${n}: sem erros ` + p.errs); await p.context().close();
     }
+  },
+  // app instalado no iPhone: [nome, largura, tela, janela, margem de cima, margem de baixo]
+  async instalado(b) {
+    await Promise.all([['16 Pro', 402, 874, 812, 62, 34], ['15', 393, 852, 793, 59, 34], ['Pro Max', 440, 956, 894, 62, 34], ['13 mini', 375, 812, 762, 50, 34], ['SE', 375, 667, 647, 20, 0], ['16 Pro janela inteira', 402, 874, 874, 62, 34]].map(async ([n, w, tela, h, st, sb]) => {
+      const c = await b.newContext({ viewport: { width: w, height: h }, screen: { width: w, height: tela }, hasTouch: true, isMobile: true, serviceWorkers: 'block' });
+      await c.route('https://www.youtube.com/**', r => r.fulfill({ contentType: 'text/javascript', body: stub }));
+      const p = await c.newPage(), s = await c.newCDPSession(p);
+      await s.send('Emulation.setSafeAreaInsetsOverride', { insets: { top: st, topMax: st, bottom: sb, bottomMax: sb, left: 0, leftMax: 0, right: 0, rightMax: 0 } });
+      await p.addInitScript(() => Object.defineProperty(Navigator.prototype, 'standalone', { get: () => true }));
+      await p.goto(URL0); await p.waitForSelector('.song'); await enter(p); await p.screenshot({ path: `${SHOT}/instalado-${n.replace(/ /g, '-')}.png` });
+      for (const mode of ['yt', 'syn', 'step']) {
+        await p.selectOption('#mode', mode); await p.waitForTimeout(80);
+        const r = await p.evaluate(() => ({ low: Math.max(...[...document.querySelectorAll('.row1>*,.row2>*')].filter(e => e.offsetParent).map(e => e.getBoundingClientRect().bottom)), top: document.getElementById('back').getBoundingClientRect().top }));
+        const o = await p.evaluate(overlaps), min = h < tela ? 0 : sb;
+        ok(r.low <= h - min && r.top >= st && !o.length, `iPhone ${n} ${mode}: botões até ${Math.round(r.low)} de ${h - min}, topo ${Math.round(r.top)} ${o}`);
+      }
+      await c.close();
+    }));
   },
   async offline(b) {
     const c = await b.newContext({ viewport: { width: 390, height: 844 } }); const p = await c.newPage(); await p.goto(URL0); await p.evaluate(() => navigator.serviceWorker.ready); await p.waitForTimeout(800);

@@ -75,11 +75,10 @@
    "right": "riff"
   },
   {
-   "name": "Riff com a banda",
-   "kind": "riff",
+   "name": "Entrada da banda",
+   "kind": "banda",
    "bars": 8,
-   "chords": "banda",
-   "right": "riff"
+   "chords": "banda"
   },
   {
    "name": "Verso 1",
@@ -102,11 +101,10 @@
    "bassStrike": 2
   },
   {
-   "name": "Riff: interlúdio",
-   "kind": "riff",
+   "name": "Interlúdio",
+   "kind": "banda",
    "bars": 8,
-   "chords": "banda",
-   "right": "riff"
+   "chords": "banda"
   },
   {
    "name": "Verso 2",

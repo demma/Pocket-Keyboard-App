@@ -30,6 +30,9 @@
   --sl:env(safe-area-inset-left,0px); --sr:env(safe-area-inset-right,0px); --st:env(safe-area-inset-top,0px); --sb:env(safe-area-inset-bottom,0px);
   color-scheme:dark;
 }
+/* janela mais curta que a tela no iPhone: ver o fim do build.py */
+:root.curta{--sb:0px}
+:root.curta:has(#play:not([hidden])){background:var(--panel)}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 html,body{height:100%}
@@ -238,7 +241,7 @@ dialog::backdrop{background:rgba(0,0,0,.66)}
 
 <script>
 'use strict';
-var APP_VERSION='1.1.0';
+var APP_VERSION='1.1.1';
 var $=function(id){return document.getElementById(id);};
 function esc(s){return String(s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
 
@@ -594,17 +597,18 @@ fetch('songs/index.json').then(function(r){return r.json();}).then(function(l){L
 </script>
 
 <script>
-// iOS, app na tela inicial com barra de status translúcida: a janela informada é mais curta
-// que a tela (falta a barra de status). Estica o contêiner .app até a altura física.
+// iPhone, app na Tela de Início: a janela pode vir mais curta que a tela (falta a altura da barra
+// de status) e o que passa dela não é desenhado. O app fica dentro da janela; como a faixa que
+// sobra embaixo já separa os botões da barra do sistema, a margem inferior é dispensada.
 (function () {
-  var app = document.querySelector('.app');
+  var root = document.documentElement, probe = document.createElement('i');
+  probe.style.cssText = 'position:fixed;visibility:hidden;width:0;height:0;padding-top:env(safe-area-inset-top,0px)';
+  document.body.appendChild(probe);
   function fit() {
-    var standalone = navigator.standalone || matchMedia('(display-mode: standalone)').matches;
     var portrait = matchMedia('(orientation: portrait)').matches;
     var sh = portrait ? Math.max(screen.width, screen.height) : Math.min(screen.width, screen.height);
-    var ios = 'standalone' in navigator;
-    if (ios && standalone && sh > window.innerHeight + 1) { app.style.bottom = 'auto'; app.style.height = sh + 'px'; }
-    else { app.style.bottom = ''; app.style.height = ''; }
+    var short = !!navigator.standalone && sh > window.innerHeight + 1 && parseFloat(getComputedStyle(probe).paddingTop) > 0;
+    root.classList.toggle('curta', short);
     window.dispatchEvent(new Event('app-fit'));
   }
   fit();
