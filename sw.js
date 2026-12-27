@@ -1,7 +1,7 @@
 // Offline: página e lista de músicas vêm da rede quando há internet (cada abertura já traz a
 // versão nova); sem internet, vêm do cache. O resto vem do cache primeiro.
 // CACHE e SONGS são preenchidos pelo build.py.
-const CACHE = 'teclado-1.1.1-81ee7af2';
+const CACHE = 'teclado-1.1.2-21559607';
 const SONGS = ['./songs/index.json', './songs/separate-ways.json'];
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icons/icon.svg', './icons/icon-180.png', './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-512.png'];
 

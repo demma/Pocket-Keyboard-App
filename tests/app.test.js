@@ -94,7 +94,7 @@ const parts = {
   },
   // app instalado no iPhone: [nome, largura, tela, janela, margem de cima, margem de baixo]
   async instalado(b) {
-    await Promise.all([['16 Pro', 402, 874, 812, 62, 34], ['15', 393, 852, 793, 59, 34], ['Pro Max', 440, 956, 894, 62, 34], ['13 mini', 375, 812, 762, 50, 34], ['SE', 375, 667, 647, 20, 0], ['16 Pro janela inteira', 402, 874, 874, 62, 34]].map(async ([n, w, tela, h, st, sb]) => {
+    await Promise.all([['16 Pro', 402, 874, 812, 62, 34], ['15', 393, 852, 793, 59, 34], ['Pro Max', 440, 956, 894, 62, 34], ['13 mini', 375, 812, 762, 50, 34], ['SE', 375, 667, 647, 20, 0], ['16 Pro janela inteira', 402, 874, 874, 62, 34], ['16 Pro barra preta', 402, 874, 812, 0, 34]].map(async ([n, w, tela, h, st, sb]) => {
       const c = await b.newContext({ viewport: { width: w, height: h }, screen: { width: w, height: tela }, hasTouch: true, isMobile: true, serviceWorkers: 'block' });
       await c.route('https://www.youtube.com/**', r => r.fulfill({ contentType: 'text/javascript', body: stub }));
       const p = await c.newPage(), s = await c.newCDPSession(p);
@@ -104,7 +104,7 @@ const parts = {
       for (const mode of ['yt', 'syn', 'step']) {
         await p.selectOption('#mode', mode); await p.waitForTimeout(80);
         const r = await p.evaluate(() => ({ low: Math.max(...[...document.querySelectorAll('.row1>*,.row2>*')].filter(e => e.offsetParent).map(e => e.getBoundingClientRect().bottom)), top: document.getElementById('back').getBoundingClientRect().top }));
-        const o = await p.evaluate(overlaps), min = h < tela ? 0 : sb;
+        const o = await p.evaluate(overlaps), min = h < tela && st ? 0 : sb;
         ok(r.low <= h - min && r.top >= st && !o.length, `iPhone ${n} ${mode}: botões até ${Math.round(r.low)} de ${h - min}, topo ${Math.round(r.top)} ${o}`);
       }
       await c.close();

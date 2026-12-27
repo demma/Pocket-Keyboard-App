@@ -15,6 +15,7 @@
   color-scheme:dark;
 }
 /* janela mais curta que a tela no iPhone: ver o fim do build.py */
+@media (display-mode:standalone){html{min-height:min(100lvh,calc(100% + env(safe-area-inset-top,0px)))}}
 :root.curta{--sb:0px}
 :root.curta:has(#play:not([hidden])){background:var(--panel)}
 *{box-sizing:border-box}
@@ -225,7 +226,7 @@ dialog::backdrop{background:rgba(0,0,0,.66)}
 
 <script>
 'use strict';
-var APP_VERSION='1.1.1';
+var APP_VERSION='1.1.2';
 var $=function(id){return document.getElementById(id);};
 function esc(s){return String(s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
 
@@ -451,7 +452,7 @@ function draw(){
     if(y2>=hy) return; var bot=Math.min(y1,hy),h=Math.max(8,bot-y2),x=K.x[n.m]+1.5,w=K.w[n.m]-3,col=n.h==='L'?C.left:C.right;
     rr(x,bot-h,w,h,6); cx.fillStyle=n.hit?C.ok:col; cx.fill();
     if(isBlack(n.m)){cx.lineWidth=2; cx.strokeStyle=C.ink; cx.stroke();}
-    if(h>=16){var tx=nm(n.m),px=Math.min(17,w*.62); if(tx.length>2) px=Math.min(px,w*.44); px=Math.max(10,px); fnt(px); cx.fillStyle=C['on-color']; cx.textAlign='center'; cx.fillText(tx,x+w/2,bot-6);}
+    if(h>=16){var tx=nm(n.m),px=Math.min(17,w*.62); if(tx.length>2) px=Math.min(px,w*.44); px=Math.max(10,px); fnt(px); cx.fillStyle=C['on-color']; cx.textAlign='center'; cx.fillText(tx,x+w/2,Math.min(bot,hy-8)-6);}
   }
   var st=gi(T-12); for(i=st;i<G.length&&G[i].t<T+ahead;i++) for(var j=0;j<G[i].n.length;j++) if(!isBlack(G[i].n[j].m)) tile(G[i].n[j]);
   for(i=st;i<G.length&&G[i].t<T+ahead;i++) for(j=0;j<G[i].n.length;j++) if(isBlack(G[i].n[j].m)) tile(G[i].n[j]);
@@ -530,7 +531,7 @@ function dlg(){
   seg('names',[['C','C D E'],['Do','Dó Ré Mi']],S.names,function(v){S.names=v; save(); dlg();});
   seg('ahead',[[6,'Ver mais notas'],[4,'Normal'],[2.5,'Notas maiores']],S.ahead,function(v){S.ahead=+v; save(); dlg();});
   $('guide').checked=S.guide; $('click').checked=S.click; $('snote').textContent=song.note; $('ssrc').innerHTML=song.sources.map(function(s){return '<li>'+esc(s)+'</li>';}).join('');
-  $('ver').textContent='Teclado de Bolso '+APP_VERSION;
+  $('ver').textContent='Teclado de Bolso '+APP_VERSION+' · tela '+screen.width+'×'+screen.height+' · janela '+innerWidth+'×'+innerHeight+' · topo '+Math.round($('play').hidden?0:parseFloat(getComputedStyle(document.querySelector('.top')).paddingTop)-6);
   $('midimsg').textContent=navigator.requestMIDIAccess?(midi?'Conectado: '+midi:'Ligue o teclado por USB ou Bluetooth para o app marcar seus acertos.'):'Este navegador não lê teclados MIDI (é o caso do iPhone). No Android e no computador, use o Chrome.';
   $('midib').hidden=!navigator.requestMIDIAccess;
 }
